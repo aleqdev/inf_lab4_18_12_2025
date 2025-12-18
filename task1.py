@@ -219,46 +219,14 @@ class Parser:
         self.eat(TokenType.RBT)
         return arr
 
-def to_yaml(data: Any, indent: int = 0) -> str:
-    s = '  ' * indent
-    if isinstance(data, dict):
-        if not 
-            return s + '{}\n'
-        lines = []
-        for k, v in data.items():
-            if isinstance(v, list):
-                lines.append(f"{s}{k}:")
-                for item in v:
-                    lines.append(f"{s}- " + ('' if isinstance(item, dict) else f"{item}"))
-                    if isinstance(item, dict):
-                        lines[-1] += '\n' + to_yaml(item, indent + 2).rstrip()
-            elif isinstance(v, dict):
-                lines.append(f"{s}{k}:")
-                lines.append(to_yaml(v, indent + 1).rstrip())
-            else:
-                lines.append(f"{s}{k}: {v}")
-        return '\n'.join(lines) + '\n'
-    elif isinstance(data, list):
-        lines = []
-        for item in 
-            if isinstance(item, dict):
-                lines.append(f"{s}-")
-                lines.append(to_yaml(item, indent + 1).rstrip())
-            else:
-                lines.append(f"{s}- {item}")
-        return '\n'.join(lines) + '\n'
-    else:
-        return f"{s}{data}\n"
-
 def main():
     with open('schedule.hcl', 'r', encoding='utf-8') as f:
         text = f.read()
     lexer = Lexer(text)
     parser = Parser(lexer)
     data = parser.parse()
-    yaml_out = to_yaml(data)
-    with open('schedule.yaml', 'w', encoding='utf-8') as f:
-        f.write(yaml_out)
+    with open('schedule.bin', 'w', encoding='utf-8') as f:
+        f.write(str(data))
 
 if __name__ == '__main__':
     main()

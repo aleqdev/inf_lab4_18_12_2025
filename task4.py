@@ -2,7 +2,6 @@ from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Any, List, Dict, Optional, Union
 import sys
-import time
 
 class TokenType(Enum):
     ID = auto()
@@ -220,64 +219,53 @@ class Parser:
         self.eat(TokenType.RBT)
         return arr
 
-def to_yaml(data: Any, indent: int = 0) -> str:
-    s = '  ' * indent
+
+def escape(text: str) -> str:
+    return (
+        text.replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+        .replace("'", "&apos;")
+    )
+
+def to_xml_str(data, name="root") -> str:
     if isinstance(data, dict):
-        if not 
-            return s + '{}\n'
-        lines = []
-        for k, v in data.items():
-            if isinstance(v, list):
-                lines.append(f"{s}{k}:")
-                for item in v:
-                    lines.append(f"{s}- " + ('' if isinstance(item, dict) else f"{item}"))
-                    if isinstance(item, dict):
-                        lines[-1] += '\n' + to_yaml(item, indent + 2).rstrip()
-            elif isinstance(v, dict):
-                lines.append(f"{s}{k}:")
-                lines.append(to_yaml(v, indent + 1).rstrip())
+        parts = [f"<{name}>"]
+        for key, value in data.items():
+            if isinstance(value, list):
+                for item in value:
+                    parts.append(to_xml_str(item, key))
             else:
-                lines.append(f"{s}{k}: {v}")
-        return '\n'.join(lines) + '\n'
+                parts.append(to_xml_str(value, key))
+        parts.append(f"</{name}>")
+        return "".join(parts)
+
     elif isinstance(data, list):
-        lines = []
-        for item in 
-            if isinstance(item, dict):
-                lines.append(f"{s}-")
-                lines.append(to_yaml(item, indent + 1).rstrip())
-            else:
-                lines.append(f"{s}- {item}")
-        return '\n'.join(lines) + '\n'
+        parts = [f"<{name}>"]
+        for item in data:
+            parts.append(to_xml_str(item, "item"))
+        parts.append(f"</{name}>")
+        return "".join(parts)
+
     else:
-        return f"{s}{data}\n"
+        text = escape(str(data))
+        return f"<{name}>{text}</{name}>"
 
+def main():
+    try:
+        with open('schedule.hcl', 'r', encoding='utf-8') as f:
+            text = f.read()
+    except FileNotFoundError:
+        sys.stderr.write("schedule.hcl not found\n")
+        return
 
-with open('schedule.hcl', 'r', encoding='utf-8') as f:
-    hcl_text = f.read()
-
-def run_our():
-    lexer = Lexer(hcl_text)
+    lexer = Lexer(text)
     parser = Parser(lexer)
     data = parser.parse()
-    _ = to_yaml(data)
+    root = to_xml_str(data, "schedule")
+    with open('schedule.xml', 'w', encoding='utf-8') as f:
+        f.write(root)
 
-def run_lib():
-    import hcl, yaml
-    data = hcl.loads(hcl_text)
-    _ = yaml.dump(data, allow_unicode=True, default_flow_style=False)
-
-N = 100
-
-t0 = time.perf_counter()
-for _ in range(N):
-    run_our()
-our_time = time.perf_counter() - t0
-
-t0 = time.perf_counter()
-for _ in range(N):
-    run_lib()
-lib_time = time.perf_counter() - t0
-
-print(f"Наше ({N}): {our_time:.4f} s")
-print(f"Библиотечное ({N}): {lib_time:.4f} s")
-print(f"соотношение (наше/библиотечное): {our_time / lib_time:.2f}x")
+if __name__ == '__main__':
+    main()
